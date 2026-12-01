@@ -59,9 +59,11 @@ Values are literals (`true`, `"Refused"`, `3`, `null`) or the event's own:
 `"{email}"`, `"{externalId}"` (the token's `oid`, else `sub`), `"{issuer}"`,
 `"{scope}"`, `"{channel}"` (`portal`, `agent`, `mcp-key`), `"{event}"`,
 `"{reason}"` (`signInRefused` only), `"{correlationId}"`. A lookup is written
-by naming `"{contact}"` or `"{account}"`; a choice by its number or label. On an
-MCP-key request `{externalId}` and `{issuer}` aren't known, and an action that
-writes them is skipped rather than store a wrong id.
+by naming `"{contact}"` or `"{account}"`; a choice by its number or label. An
+MCP API key minted from 1.64.0 on remembers the sign-in it was minted from, so
+`{externalId}` and `{issuer}` are that sign-in's, and an agent using the key is
+recorded as the same person. An older key gives its own subject with issuer
+`mcp-key`, which says plainly it is the key's identity.
 
 ## What it won't do
 
@@ -87,7 +89,7 @@ nothing. Look in the deployment's Application Insights:
 |---|---|
 | `PortalEventFired` | It fired: which event, actions and how many failed |
 | `PortalEventFailed` | A write failed: `stage` is the action (or `since` for the date-column read), `error` a status and Dataverse code. Usually a missing privilege for the API's application user, or a column deleted since the save |
-| `PortalEventSkipped` | An action needed a value the request didn't have, usually `{externalId}` on an MCP key |
+| `PortalEventSkipped` | An action needed a value the request didn't have, such as `{externalId}` from a token that names nobody |
 
 No `PortalEventFired` at all: check the scope has `events` (`GET
 /api/v2/_admin/{scope}/table-manager/defaults`), that the caller has a contact

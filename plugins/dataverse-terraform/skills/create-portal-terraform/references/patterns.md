@@ -456,8 +456,10 @@ Patterns that come up:
   gets its row; with `associated-accounts` the External ID alone will do.
   `{externalId}` is the token's `oid` (the same in every app in the tenant),
   else `sub` (Auth0, B2C): never key on Entra's `sub`, which differs per app.
-  Requests made with an MCP API key carry no External ID, so the API skips
-  the write rather than store a wrong one. No alternate key is needed.
+  An MCP API key minted from Contact API 1.64.0 on carries the sign-in it was
+  minted from, so an agent is recorded as the same person; an older key gives
+  its own subject with issuer `mcp-key`, so key `new_issuer` too. No
+  alternate key is needed.
 - **"Log every sign-in" / "log refused sign-ins."** `createRow` on a log table.
   On a gated event, give it a date column on the contact too (a `setColumns`
   column set to `"{now}"`), or each server remembers on its own and the odd
