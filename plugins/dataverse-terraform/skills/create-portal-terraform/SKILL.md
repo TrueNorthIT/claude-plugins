@@ -1,6 +1,6 @@
 ---
 name: create-portal-terraform
-description: Define, and explain, a Dataverse Contact API portal backend as Terraform — which tables are published as routes, which fields callers can read and write, how rows are scoped to the signed-in citizen, and the baseline permissions. Use when the user asks to create / write / generate Terraform for the portal API or for a scope, to codify or export an existing scope as Terraform, to import a scope into Terraform state, to provision a new scope with terraform apply, or to add a table / route / permission / custom API to an existing Contact API Terraform repo, or to say what a field may be written as (a fixed value, allowed values, a default, required, a length or range) or which SharePoint library uploads go to (e.g. "add the note API for the me route") — it discovers the scope's Dataverse tables, columns and custom APIs (binding, bound table, parameters) from the deployment rather than guessing them. Also use to explain, review, document or hand over an existing Contact API Terraform config — "what does this scope expose", "who can see X", "what will this apply do", reviewing a change for whether it widens access, or checking whether a scope is secure before go-live. Works against the public TrueNorthIT/dataversecontact provider.
+description: Define, and explain, a Dataverse Contact API portal backend as Terraform — which tables are published as routes, which fields callers can read and write, how rows are scoped to the signed-in citizen, and the baseline permissions. Use when the user asks to create / write / generate Terraform for the portal API or for a scope, to codify or export an existing scope as Terraform, to import a scope into Terraform state, to provision a new scope with terraform apply, or to add a table / route / permission / custom API to an existing Contact API Terraform repo, or to say what a field may be written as (a fixed value, allowed values, a default, required, a length or range) or which SharePoint library uploads go to (e.g. "add the note API for the me route"), or to write to Dataverse when people sign in — mark a contact as a portal user, record their last visit or External ID, log refused sign-ins (portal events, `events_json`) — it discovers the scope's Dataverse tables, columns and custom APIs (binding, bound table, parameters) from the deployment rather than guessing them. Also use to explain, review, document or hand over an existing Contact API Terraform config — "what does this scope expose", "who can see X", "what will this apply do", reviewing a change for whether it widens access, or checking whether a scope is secure before go-live. Works against the public TrueNorthIT/dataversecontact provider.
 ---
 
 # create-portal-terraform
@@ -44,6 +44,7 @@ Load on demand, not upfront:
 |---|---|
 | Writing or editing any resource, including SharePoint `documents`, uploads and `invites` | `references/provider-reference.md` |
 | Deciding how a route should be scoped or permissioned, and the security pass before every apply | `references/patterns.md` |
+| Writing to Dataverse when people sign in, visit, register or are turned away (`events_json`) | *Portal events* in `references/patterns.md`, and `events_json` in `references/provider-reference.md` |
 | Explaining, reviewing or handing over a config | `references/explaining.md` |
 
 The provider's own `examples/` directory is stale — it shows a `schema_json`
@@ -436,6 +437,21 @@ three things with a `dataversecontact_custom_api` in place of the table:
 
 Plan, apply, and call it once on its tier with a record the caller owns and one
 they don't — the second must be refused.
+
+**Writing to Dataverse when people sign in** — "show on the contact that they're
+a portal user", "store their External ID", "log refused sign-ins" — is
+`events_json` on `permissions_sync` (provider 1.14.0+, Contact API 1.64.0+), not
+a route. Follow *Portal events* in `references/patterns.md`:
+
+1. find the columns and tables in the customer's Dataverse (B2's discovery —
+   never a name from memory). The API doesn't create them: if they don't exist,
+   say which to add to the customer's own solution, and stop there;
+2. write `events_json = jsonencode({ … })` with the API's camelCase keys
+   (`firstSignIn`, `setColumns`, `upsertRow`…) and values such as `"{now}"`,
+   `"{contact}"`, `"{externalId}"`;
+3. plan and apply: the API checks every table and column against Dataverse on
+   save, so a wrong name fails the apply, and its warnings show on the apply.
+   Then sign in once and look at the contact.
 
 ## Failure modes worth recognising
 
