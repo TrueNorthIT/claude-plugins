@@ -100,6 +100,11 @@ It is **not** `oid` and **not** `sub`. Those are stable identifiers and would be
 the obvious choice, but the contacts already exist in Dataverse with no Entra
 identifier on them, so email is the join.
 
+A scope can still **record** the identifier (API 1.64.0+): a portal event can
+write `{externalId}` (`oid`, else `sub`) to a table or column on each visit,
+for officers to find the person's account in the identity provider. Sign-in
+still matches on email. See `events.md`.
+
 The claim is taken in this order, first match wins:
 
 | Order | Claim | Condition |
