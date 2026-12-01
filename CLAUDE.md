@@ -19,6 +19,13 @@ the layout.
 - `plugins/<name>/hooks/`: a `SessionStart` update check that compares the
   installed version with `plugin.json` on `main`.
 
+## data-guard lives elsewhere
+
+`data-guard` isn't in `plugins/`: its entry is a `git-subdir` source on `plugin/` on
+`main` of `TrueNorthIT/claude-code-dlp` (private), beside the scanner it talks to.
+Change it there; a merge to its `main` is a release. It has no `version`, so installs
+track that repo's commits, and installing it needs read access to that repo.
+
 ## Versioning and publishing
 
 - Publishing is merging to `main`: users get it with
