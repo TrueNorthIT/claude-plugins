@@ -11,6 +11,7 @@ plugin for everyone.
 | Know what it's doing | Look at the status line ([below](#what-the-status-line-says)), type `/data-guard:status`, or ask Claude "what's Data Guard doing?" |
 | Test with made-up data | Ask Claude to generate it with reserved values ([Test data](#test-data)). Nothing to switch off. |
 | Use a file of made-up data someone else wrote | `/data-guard:test-data <file> <why>` |
+| See what it would flag in a file, before you share it | `/data-guard:check <file>` ([See what it finds](#see-what-it-finds-check)) |
 | Let one false alarm through | `/data-guard:allow <why>` |
 | Tell us Data Guard got something wrong | `/data-guard:report <what was wrong>` ([Report a mistake](#report-a-mistake-report)) |
 | Work with fictional data all session | `/data-guard:off <why>`, and `/data-guard:on` after |
@@ -89,6 +90,23 @@ your description is held back if it might name someone. Emails, numbers, client
 names and the like are never shown. Without `gh`, or access to the repo, the
 report is saved to a file for you to send on. Keep customer details out of the
 description anyway.
+
+### See what it finds: `check`
+
+You want to know what in a file Data Guard would flag, or what in a blocked
+prompt stopped it, before you share it with Claude:
+
+```
+/data-guard:check notes/ticket.txt
+```
+
+Claude doesn't read the file. Data Guard lists each thing it finds, with its line
+and column, its kind (name, client name, email, NI number, secret…), whether the
+rules, the client list or the name model found it, the stand-in it would get, and
+a hint with most letters as dots (`Ja•• •••th`). The text itself is never shown.
+To check text you've copied, in your own terminal:
+`Get-Clipboard | python guard.py check -` (Windows) or
+`pbpaste | python3 guard.py check -` (macOS).
 
 ### Getting it wrong is fine
 
