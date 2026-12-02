@@ -19,12 +19,12 @@ the layout.
 - `plugins/<name>/hooks/`: a `SessionStart` update check that compares the
   installed version with `plugin.json` on `main`.
 
-## data-guard lives elsewhere
+## bigmac and data-guard live elsewhere
 
-`data-guard` isn't in `plugins/`: its entry is a `git-subdir` source on `plugin/` on
-`main` of `TrueNorthIT/claude-code-dlp` (private), beside the scanner it talks to.
-Change it there; a merge to its `main` is a release. It has no `version`, so installs
-track that repo's commits, and installing it needs read access to that repo.
+bigmac and Data Guard aren't here: both moved to the private `truenorth-shared`
+marketplace ([TrueNorthIT/agentic-resources](https://github.com/TrueNorthIT/agentic-resources)).
+Install bigmac with `claude plugin install bigmac@truenorth-shared`; Data Guard is
+forced on through the organisation's managed settings, so there's nothing to install.
 
 ## Versioning and publishing
 

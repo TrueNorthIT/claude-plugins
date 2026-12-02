@@ -4,7 +4,7 @@
 
 This repository is TrueNorth IT's Claude Code plugin marketplace: a catalogue of
 AI-assisted developer tooling for building against TrueNorth services. It ships
-five plugins, each installed, versioned and updated on its own — adding the
+four plugins, each installed, versioned and updated on its own — adding the
 marketplace installs nothing by itself.
 
 | Plugin | What it does |
@@ -13,7 +13,11 @@ marketplace installs nothing by itself.
 | `dataverse-terraform` | Defines a portal backend — a *scope* — as Terraform: which Dataverse tables publish as routes, which fields each exposes, how rows scope back to the signed-in citizen, and the baseline permissions. Also exports an existing scope into HCL, and explains a config in plain English. |
 | `dataverse-portal` | Turns a single natural-language prompt ("build me a case portal", "scaffold a UI for the booking table in scope pilot") into a working citizen-facing React + TypeScript + Tailwind SPA, signed in with Microsoft Entra External ID via MSAL and wired to the Contact API. Also reviews an existing portal or PR for security and best-practice problems, with the fix for each. |
 | `create-gds-service` | Scaffolds or removes a GOV.UK Design System service in a service-builder-flow repo — folder, pages, GDS-compliant copy, Dataverse row CLI, OpenAPI verification. |
-| `bigmac` | Offloads grunt work (summaries, first-pass code exploration, bulk classification, rough drafts) to bigmac, TrueNorth's local model endpoint over Tailscale, rather than to frontier tokens. |
+
+bigmac and Data Guard aren't here: both moved to the private `truenorth-shared`
+marketplace ([TrueNorthIT/agentic-resources](https://github.com/TrueNorthIT/agentic-resources)).
+Install bigmac with `claude plugin install bigmac@truenorth-shared`; Data Guard is
+forced on through the organisation's managed settings, so there's nothing to install.
 
 The users are developers — in-house, partner, or council — working in Claude
 Code. The problem the Dataverse plugins solve is the cost and inconsistency of
@@ -28,7 +32,7 @@ Contact Portal API pillar.
 ## Architecture overview
 
 - **`.claude-plugin/marketplace.json`** — the marketplace manifest: name
-  (`truenorthit`), owner, and the list of five plugins with their source paths.
+  (`truenorthit`), owner, and the list of four plugins with their source paths.
   Installed with `claude plugin marketplace add TrueNorthIT/claude-plugins`.
 - **`plugins/<name>/.claude-plugin/plugin.json`** — one manifest per plugin
   (name, description, version). Versions are per plugin and move independently;
@@ -47,7 +51,7 @@ Contact Portal API pillar.
   `SessionStart` hook per plugin that compares the installed version against
   `plugin.json` on `main` and prompts to update. Silent when current.
 - **No MCP registrations.** No plugin ships an `.mcp.json`: the Dataverse plugins
-  deliberately need none, and `bigmac` calls its endpoint over plain HTTP.
+  deliberately need none.
 
 There is no runtime service here — it is configuration and instructions executed
 by Claude Code on the developer's machine. External integrations are the
@@ -55,8 +59,7 @@ Dataverse Contact API (discovery, admin and data endpoints), Microsoft Entra
 External ID (portal authentication config, consumed as IDs — the plugins never
 create an app registration), the public Terraform registry
 (`TrueNorthIT/dataversecontact`), npm (the `@truenorth-it/contact-admin` CLI and
-the `@truenorth-it/dataverse-client` SDK), and the bigmac local model endpoint (OpenAI-compatible, over Tailscale) for
-`bigmac`.
+the `@truenorth-it/dataverse-client` SDK).
 
 Distribution is via GitHub: a developer adds the marketplace once, installs the
 plugins they want, and updates with
