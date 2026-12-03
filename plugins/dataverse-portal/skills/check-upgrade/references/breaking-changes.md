@@ -11,6 +11,46 @@ Each entry has the same parts:
 - **Fix**, and **When**: whether the fix can go out before the upgrade or only
   with it.
 
+## 2.0.0: a completed document upload answers in `data`
+
+**What changed.** `POST /{tier}/{table}/{id}/documents/uploads/{uploadId}/complete`
+and the invite equivalent (`/invite/{table}/{id}/documents/uploads/{uploadId}/complete`)
+answer `201 { "data": { …the document… } }`, as a created row does. Up to 1.63.x
+they answered the document itself, with `id`, `name`, `library` and the rest
+at the top level. The document's fields are unchanged.
+
+The SDK's `uploadDocument()` and `completeDocumentUpload()` still resolve to the
+document, and an SDK from 2.0.0 reads either answer. The MCP tools
+(`upload_document`, `complete_document_upload`) already answered `{ data }`.
+
+### Portal code
+
+**Look for**
+
+- `/complete` in a hand-built request URL, near `documents/uploads`
+- what the portal reads from that response: `.id`, `.name`, `.library`,
+  `.folder`, a declared column
+
+**Affected when**
+
+| The portal | After the upgrade |
+|---|---|
+| Calls `complete` with `fetch` or its own HTTP helper and reads fields off the body (`doc.id`, `doc.name`) | They're `undefined`: the fields are under `data`. A new document added to a list by its `id` isn't added, or is added without one |
+| Types the response as the document | The type is wrong; it's `{ data: document }` |
+
+**Not affected when**
+
+- It uploads with the SDK (`uploadDocument`, `completeDocumentUpload`). An SDK
+  older than 2.0.0 also returns the response as it comes, so a portal on an
+  old SDK *is* affected: upgrade the SDK.
+- It ignores the response and refetches the list.
+
+**Fix.** Read `body.data`. To work on both versions, read
+`body.data ?? body`.
+
+**When.** `body.data ?? body` works on both, so it can go out before the
+upgrade. Reading `body.data` alone goes out with it.
+
 ## 1.56.0: SharePoint document listings are flat
 
 **What changed.** `GET /{tier}/{table}/{id}/documents` (SDK `documents()`, MCP

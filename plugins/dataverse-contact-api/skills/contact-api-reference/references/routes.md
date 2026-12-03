@@ -189,8 +189,12 @@ GET  /{tier}/{table}/{id}/documents[?folder=Photos&filter=…&orderBy=…]   →
 POST /{tier}/{table}/{id}/documents/{documentId}/link                    → short-lived download URL
 POST /{tier}/{table}/{id}/documents/uploads          { name, size, contentType, folder? }  → { uploadId, url, method, headers }
 PUT  <url>  (the bytes, with exactly those headers, no Authorization)
-POST /{tier}/{table}/{id}/documents/uploads/{uploadId}/complete         → the new document
+POST /{tier}/{table}/{id}/documents/uploads/{uploadId}/complete         → { data: <the new document> }
 ```
+
+- **Complete answers in `data`** (2.0.0), as a created row does; before 2.0.0 the document came
+  back bare. The SDK's `uploadDocument()` / `completeDocumentUpload()` resolve to the document
+  either way. `id` is SharePoint's (a Graph drive item id), not a Dataverse GUID.
 
 - **Fields of every document:** `id`, `name`, `library` (1.48.0), `folder`,
   `isFolder`, `mimeType`, `size`, `createdon`, `modifiedon`, plus the route's
