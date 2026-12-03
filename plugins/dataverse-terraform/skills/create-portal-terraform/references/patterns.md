@@ -422,6 +422,77 @@ pair them with officer provisioning, or a flow that switches the contact on.
 Keep every column the filters read `read_only` on every route: a caller who can
 write it can switch themselves on.
 
+## Portal events: writing to Dataverse when people sign in
+
+Some things happen to a person that only the API sees, so Dataverse never hears
+of them: a first sign-in, a return visit, a self-registration, joining a company,
+being turned away. `events_json` on `permissions_sync` (provider 1.14.0+,
+Contact API 1.64.0+) says what the API writes when they do. It's configuration:
+no code, no flow. Writes **through** the API (a case created, a contact updated)
+aren't events: Dataverse already sees them, so a flow or plugin on that table is
+the answer there.
+
+| Event | Fires |
+|---|---|
+| `firstSignIn` | A contact's first signed-in request, while the contact's date column (`since`, else the first `setColumns` column set to `"{now}"`) is empty |
+| `visit` | A request when the last visit is more than `atMostEvery` old (default `"8h"`). The API never sees a sign-in, only requests, so "visit" is the honest name |
+| `registered` | `POST /me/register` made the contact |
+| `joinedCompany` | `register` made the contact under a company (domain join) |
+| `signInRefused` | A deactivated or not-enabled contact was turned away (`{reason}` says which), at most once per `atMostEvery` (default `"1h"`) |
+
+Patterns that come up:
+
+- **"Show on the contact that they're a portal user."** `firstSignIn` with
+  `setColumns = { new_portaluser = true, new_portalfirstsignin = "{now}" }`.
+  The date column is what tells the API it already fired. Turned on for a live
+  portal, everyone gets stamped on their next visit.
+- **"When did they last use it?"** `visit` with
+  `setColumns = { new_portallastvisit = "{now}" }`.
+- **"Store their External ID."** `visit` with an `upsertRow` on a table of
+  the customer's: `key = ["new_externalid", "new_contact"]`, `columns` with
+  `"{externalId}"`, `"{issuer}"`, `"{contact}"`, `"{now}"`, and
+  `onCreate = { new_firstseen = "{now}" }`. With one contact per company
+  (`parent-account`), keep `new_contact` in the key so each company contact
+  gets its row; with `associated-accounts` the External ID alone will do.
+  `{externalId}` is the token's `oid` (the same in every app in the tenant),
+  else `sub` (Auth0, B2C): never key on Entra's `sub`, which differs per app.
+  An MCP API key minted from Contact API 1.64.0 on carries the sign-in it was
+  minted from, so an agent is recorded as the same person; an older key gives
+  its own subject with issuer `mcp-key`, so key `new_issuer` too. No
+  alternate key is needed.
+- **"Log every sign-in" / "log refused sign-ins."** `createRow` on a log table.
+  On a gated event, give it a date column on the contact too (a `setColumns`
+  column set to `"{now}"`), or each server remembers on its own and the odd
+  duplicate row is written: the apply warns about it.
+- **"Tell the account manager when someone joins their company."** Not an
+  event action: write a row (`joinedCompany` → `createRow`) and let a Power
+  Automate flow on that table send the email. Events hold no logic.
+
+What to check before you write it:
+
+1. **The tables and columns exist in the customer's Dataverse**, in their own
+   solution. The API never creates them. Discover them as in step B2; if one is
+   missing, say what to add rather than inventing a name. Saving fails on a
+   missing table or column, a column that can't be set, or a value of the wrong
+   type (`"{now}"` only into a date, `"{contact}"` only into a lookup that points
+   at contact, a choice by its number or label).
+2. **The API's application user can write there**: update on the contact
+   columns, create, read and update on the tables. A missing privilege doesn't
+   fail the apply; it shows as `PortalEventFailed` in the deployment's App
+   Insights.
+3. **Nothing decides who signs in.** The API refuses, on save, any event that
+   writes the sign-in column, a `contact_filters` column, `parentcustomerid`,
+   `join.domain_field`, or rows in contact, account or a `cpa_` table. So an
+   event can't switch someone on for `contact_filters`: that stays an officer's
+   decision, or a flow's.
+4. **The rows are personal data** in the customer's tables when they carry
+   `"{email}"` or `"{externalId}"`. Say so in the handover, with who can read
+   the table.
+
+Every event write is in the audit (tier `event`, route `event:<name>`), runs
+after the response (it never slows or fails a sign-in), and a scope with no
+`events_json` makes no extra request.
+
 ## SharePoint documents: the record's files, as a table
 
 Treat a record's SharePoint folder as **a child table of the record**. It has
