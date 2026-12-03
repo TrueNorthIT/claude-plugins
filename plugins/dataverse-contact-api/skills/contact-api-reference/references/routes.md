@@ -192,7 +192,7 @@ PUT  <url>  (the bytes, with exactly those headers, no Authorization)
 POST /{tier}/{table}/{id}/documents/uploads/{uploadId}/complete         → { data: <the new document> }
 ```
 
-- **Complete answers in `data`** (2.0.0), as a created row does; before 2.0.0 the document came
+- **Complete answers in `data`** (2.1.0), as a created row does; before 2.1.0 the document came
   back bare. The SDK's `uploadDocument()` / `completeDocumentUpload()` resolve to the document
   either way. `id` is SharePoint's (a Graph drive item id), not a Dataverse GUID.
 

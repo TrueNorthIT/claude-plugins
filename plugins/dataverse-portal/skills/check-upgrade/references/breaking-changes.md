@@ -11,16 +11,16 @@ Each entry has the same parts:
 - **Fix**, and **When**: whether the fix can go out before the upgrade or only
   with it.
 
-## 2.0.0: a completed document upload answers in `data`
+## 2.1.0: a completed document upload answers in `data`
 
 **What changed.** `POST /{tier}/{table}/{id}/documents/uploads/{uploadId}/complete`
 and the invite equivalent (`/invite/{table}/{id}/documents/uploads/{uploadId}/complete`)
-answer `201 { "data": { …the document… } }`, as a created row does. Up to 1.63.x
+answer `201 { "data": { …the document… } }`, as a created row does. Up to 1.64.x
 they answered the document itself, with `id`, `name`, `library` and the rest
 at the top level. The document's fields are unchanged.
 
 The SDK's `uploadDocument()` and `completeDocumentUpload()` still resolve to the
-document, and an SDK from 2.0.0 reads either answer. The MCP tools
+document, and an SDK from 2.1.0 reads either answer. The MCP tools
 (`upload_document`, `complete_document_upload`) already answered `{ data }`.
 
 ### Portal code
@@ -41,7 +41,7 @@ document, and an SDK from 2.0.0 reads either answer. The MCP tools
 **Not affected when**
 
 - It uploads with the SDK (`uploadDocument`, `completeDocumentUpload`). An SDK
-  older than 2.0.0 also returns the response as it comes, so a portal on an
+  older than 2.1.0 also returns the response as it comes, so a portal on an
   old SDK *is* affected: upgrade the SDK.
 - It ignores the response and refetches the list.
 
