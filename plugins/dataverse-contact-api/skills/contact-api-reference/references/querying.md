@@ -216,11 +216,40 @@ contain.
 | Update | `{ "data": { … } }` | 200 |
 | Aggregate | `{ "data": [ … ] }` — no `page` | 200 |
 | Changes | `{ "changed": [ … ], "removed": [ … ], "deltaToken": …, "hasMore": … }` | 200 |
+| A row's files | `{ "data": [ … ] }` from api-version 2.2, else `{ "value": [ … ] }` | 200 |
 | Error | `{ "error": …, "message": …, "statusCode": n }` | 4xx / 5xx |
 
 Rows are always under `data`. A client that reads the array off the root of a
 list response will get `undefined` and, typically, blame auth. The `changes`
 route is the one exception to the envelope — it has its own shape.
+
+## API versions (API 2.2+)
+
+A response shape that changes does so behind an API version, never for
+everyone at once. The client names the version it was written for as a
+parameter on `Accept`:
+
+```http
+Accept: application/json; api-version=2.2
+```
+
+- **The SDK sends its own** (`API_VERSION`) on every request, and reads both
+  the old and new shape of each change, so a new SDK works against an older API.
+- **No version**: the deployment's `DEFAULT_API_VERSION` (or
+  `{SCOPE}__DEFAULT_API_VERSION`); unset, 2.1, the shapes before versioning.
+  It never moves on an upgrade, so `fetch` code keeps working.
+- **Not a version** (`banana`, `latest`): `400` with `code: "invalid_api_version"`.
+  A version newer than the API knows gets its newest shapes.
+- **An old shape** carries `Deprecation: true` and a `Link` to the scope's
+  OpenAPI; versioned responses carry `Vary: Accept`.
+- `/api/v2/` in the URL is the generation, not this version.
+
+| Since | Change |
+|---|---|
+| 2.2 | `GET …/{id}/files` answers `{ data: [ … ] }` instead of `{ value: [ … ] }` |
+
+When debugging a "missing" field on a `fetch` client, check which version it
+sent and which shape came back (`Deprecation` says it got an old one).
 
 In an error body, `error` is the status label (`"Bad Request"`, `"Forbidden"`,
 `"Not Found"`, `"Method Not Allowed"`) and `message` is the specific,

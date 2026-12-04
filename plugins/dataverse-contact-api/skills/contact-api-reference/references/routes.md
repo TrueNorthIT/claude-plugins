@@ -154,10 +154,14 @@ A note's attachment (`annotation.documentbody`) and an email's attachments
 content. On a table that declares `files`:
 
 ```
-GET  /{tier}/{table}/{id}/files               → { value: [{ fileId, fileName, mimeType, size }] }
+GET  /{tier}/{table}/{id}/files               → { data: [{ fileId, fileName, mimeType, size }] }  (api-version 2.2+; else { value: [...] })
 POST /{tier}/{table}/{id}/files/{fileId}/link → { url, expiresOn, fileName, mimeType, size }
 ```
 
+- **The list's shape depends on the API version** (see `querying.md`, "API versions"): `{ data }`
+  with `Accept: application/json; api-version=2.2` (the SDK sends it) or when the deployment's
+  `DEFAULT_API_VERSION` is 2.2; otherwise `{ value }`, as before 2.2, with `Deprecation: true`.
+  Read `data ?? value` in `fetch` code that must work on both.
 - The permission is the one for reading the row on that tier, and the row must
   be one the caller can see there. A file is reached **only through its row**:
   a `fileId` from somebody else's email is a 404, the same as a missing one.
