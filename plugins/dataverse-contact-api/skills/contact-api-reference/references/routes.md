@@ -256,6 +256,27 @@ A link that lets whoever holds it do **one thing, once**, with no account:
   same 404 `invite_not_found`. Email-bound links need that person signed in
   (401 / 403).
 
+**Signed in, without the link (2.4.0, every scope).** `GET /{scope}/me/invites`
+lists the open invites sent to the signed-in person, newest first, at most 50:
+sent to their sign-in address, or sent to no address and naming one of their
+contacts. A link sent to nobody in particular is never listed: it's a bearer
+token an officer may have handed to someone else. Only invites they could use
+now (not used, claimed, revoked or expired, batch open, route still taking
+them, row still open). Each has `id`, `operation`, `route`, `recordId`,
+`record` (the route's lookup fields, e.g. the case number), `child`, `fields`
+for an update, a batch step's `title`, `message`, `instructions`, `createdOn`,
+`expiresOn` and `batch`; never a link. Answer one on any invite URL above with
+**`X-Invite-Id: <id>`** plus the person's `Authorization`, in place of
+`X-Invite-Token`: describe, then the one write, spent once as the link would be.
+Anyone else, an unknown id, or an id sent beside a token is the same 404
+`invite_not_found`; no sign-in is 401 `invite_sign_in_required`. Audited as a
+signed-in use with `_allowed.withoutLink: true`. A scope whose own table is
+called `invites` keeps `/me/invites` for that table. SDK: `client.me.invites()`
+and `client.inviteById(id)` (an ordinary invite client). MCP:
+`list_my_invites`. In a portal, this is the "Needs your reply" list on the
+resident's home page and a banner on the record; call it a request, not an
+invite.
+
 **Instructions (1.59.0, solution 2.10.0.0)** are `instructions` on the invite
 (and on a batch and each of its steps): the ask as headed sections,
 `[{ "label": "Instructions", "text": "Please upload a valid passport" }, { "label": "More details", "text": "Photo pages a, b and c" }]`.
