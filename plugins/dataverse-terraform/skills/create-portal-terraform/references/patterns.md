@@ -464,6 +464,38 @@ Patterns that come up:
   On a gated event, give it a date column on the contact too (a `setColumns`
   column set to `"{now}"`), or each server remembers on its own and the odd
   duplicate row is written: the apply warns about it.
+- **"Write a row to a table when they sign in."** Decide first whether that's
+  once per person (`firstSignIn`) or each time they come back (`visit`, at most
+  once per `atMostEvery`). Both together, with a date column on the contact so
+  every server agrees it has fired:
+
+  ```hcl
+  resource "dataversecontact_permissions_sync" "scope" {
+    # … scope, defaults, invite_url …
+    events_json = jsonencode({
+      firstSignIn = {
+        setColumns = { new_portalfirstsignin = "{now}" }   # the date column: fires once per contact
+        createRow  = { table = "new_portalsignin",
+                       columns = { new_contact = "{contact}", new_kind = "First sign-in",
+                                   new_signedinon = "{now}", new_channel = "{channel}" } }
+      }
+      visit = {
+        atMostEvery = "8h"
+        setColumns  = { new_portallastvisit = "{now}" }
+        createRow   = { table = "new_portalsignin",
+                        columns = { new_contact = "{contact}", new_kind = "Visit",
+                                    new_signedinon = "{now}", new_channel = "{channel}" } }
+      }
+    })
+  }
+  ```
+
+  `table` is the table's logical name and the columns' too; `"{contact}"` fills a
+  lookup to contact, `"{now}"` a date, a choice takes its number or label. The
+  table (`new_portalsignin` here) and its columns must already exist in the
+  customer's solution, and the API's application user needs create on it.
+  Want one row per person that updates instead of a growing log? Use
+  `upsertRow` with `key = ["new_contact"]`.
 - **"Tell the account manager when someone joins their company."** Not an
   event action: write a row (`joinedCompany` → `createRow`) and let a Power
   Automate flow on that table send the email. Events hold no logic.
