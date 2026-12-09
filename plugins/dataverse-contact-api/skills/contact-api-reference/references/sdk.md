@@ -128,7 +128,7 @@ schema has `files: true`, `files(table, id)` lists a row's files, and
 `fileLink(table, id, fileId)` returns a URL that works for a few minutes:
 
 ```ts
-const { value: files } = await client.me.files("emails", emailId);
+const { data: files } = await client.me.files("emails", emailId); // SDK 2.6+; `value` is deprecated
 
 async function download(fileId: string) {
   const link = await client.me.fileLink("emails", emailId, fileId);

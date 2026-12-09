@@ -154,7 +154,7 @@ A note's attachment (`annotation.documentbody`) and an email's attachments
 content. On a table that declares `files`:
 
 ```
-GET  /{tier}/{table}/{id}/files               → { value: [{ fileId, fileName, mimeType, size }] }
+GET  /{tier}/{table}/{id}/files               → { data: [{ fileId, fileName, mimeType, size }] }   (api-version 2.6+)
 POST /{tier}/{table}/{id}/files/{fileId}/link → { url, expiresOn, fileName, mimeType, size }
 ```
 
@@ -170,6 +170,9 @@ POST /{tier}/{table}/{id}/files/{fileId}/link → { url, expiresOn, fileName, mi
 - A note is its own file, so its `fileId` is the note id. On a table with
   `files`, the content column is not a field: `select=documentbody` is a 400.
 - `/schema` marks these tables with `files: true`.
+- Before API 2.6, or without `api-version` 2.6 or later, the list is in `value`
+  instead of `data`, with `Deprecation: true`. The SDK (2.6+) asks for 2.6 and fills
+  both. Read `data`. See "API versions" below.
 
 **The `emails` route** (bundled `default` scope) lists sent and received emails
 where the contact is the sender or a To/CC/BCC recipient. It matches on the
@@ -464,6 +467,34 @@ else:
 with it. **When they disagree, `effective` is what the API will apply.**
 
 Admin credentials are covered in `admin.md`.
+
+## API versions (API 2.6+)
+
+When a response's shape has to change, the client says which API version it was
+written for, as a parameter on `Accept`, and gets that version's shapes:
+
+```http
+Accept: application/json; api-version=2.6
+```
+
+- `/api/v2/` is the generation; `api-version` is the release within it, as in the
+  release tags and notes.
+- **No `api-version`:** the deployment's `DEFAULT_API_VERSION` (or
+  `{SCOPE}__DEFAULT_API_VERSION`). Unset, it's 2.1, the shapes before versioning,
+  and upgrading the API never moves it. So a portal calling with `fetch` keeps
+  working; raise the default only once its code reads the new shapes.
+- **The SDK sends its own** (`API_VERSION`, SDK 2.6+) and reads the old shapes too,
+  so it works against an older API (an API before 2.6 ignores the parameter).
+- `major` or `major.minor` only: anything else is `400` with
+  `code: "invalid_api_version"`. A version newer than the API knows gets its newest shapes.
+- An old shape carries `Deprecation: true` and
+  `Link: </api/v2/{scope}/openapi.json>; rel="deprecation"`, both readable from a
+  browser. Versioned responses carry `Vary: Accept`.
+- On `Accept`, not a header of its own, so no CORS preflight, and gateways pass it.
+
+| Since | What changes |
+|---|---|
+| 2.6 | `GET …/{id}/files` answers `{ data }`, as every other list does, instead of `{ value }` |
 
 ## Response headers
 
