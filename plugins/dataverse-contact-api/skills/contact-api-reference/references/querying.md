@@ -15,7 +15,7 @@ error or, worse, silently ignored parameters.
 | `top` | `top=50` | **Default 20, maximum 100.** Above 100 it is **silently clamped**, not rejected — so a request for 500 returns 100 and looks like a truncated dataset. Zero or negative is a 400: `'top' must be a positive integer` |
 | `orderBy` | `orderBy=createdon:desc` | `field:asc` or `field:desc`, split on the colon. Direction defaults to `asc`. Not `field desc` |
 | `filter` | `filter=statuscode eq 1` | Space-separated `field operator value`. **Repeatable**, max 10 conditions |
-| `filterLogic` | `filterLogic=or` | `and` (default) or `or`. Combines *all* the `filter` conditions; there is no per-condition grouping |
+| `filterLogic` | `filterLogic=or` | `and` (default) or `or`. Combines *all* the `filter` conditions; there is no per-condition grouping. For "one of these values" AND something else, use `in` (below) |
 | `expand` | `expand=customerid(name,emailaddress1)` | `lookupField(sub1,sub2)`. A bare `name` with no parentheses expands every configured field |
 | `created` | `created=7d` | Quick date filter on `createdon` |
 | `modified` | `modified=today` | Quick date filter on `modifiedon` |
@@ -39,6 +39,31 @@ the ceiling; an eleventh is `Too many filters (max 10)`.
 
 The value is everything after the *second* space, taken verbatim — so spaces in
 the value are fine and need no quoting: `filter=title contains annual review`.
+
+### One of several values: `in` (API 2.9.0)
+
+`in` takes a bracketed list and matches a row whose field equals any value in
+it. The whole list is **one** condition, so it ANDs (or ORs) with the other
+filters, and it counts as one of the 10:
+
+```
+?filter=statuscode in (1,2,3)&filter=prioritycode eq 1
+?filter=stageid.name in ('Design','Build','O''Brien review')&filter=statuscode eq 1
+```
+
+- Quote text values in single quotes; a quote inside one is written twice
+  (`'O''Brien'`). Inside quotes, commas, brackets and spaces are fine. Numbers,
+  choice values and GUIDs can go bare.
+- 1 to 25 values. An empty list, a missing `)` or text after it is a 400; 26 or
+  more is a 400 with `code: "filter_list_too_long"`.
+- Text, number, choice and lookup fields only (including `parent.<field>` and
+  `<lookupField>.<field>`); not dates (use a range) or yes/no. Each value is
+  type-checked as an `eq` value would be.
+- `parent.<field> in (...)` needs read on the parent at that tier, even on the
+  parent's key (`parent.<key> eq {id}` doesn't).
+- Before API 2.9.0 the operator is unknown and the request is a 400. Fall back
+  to `filterLogic=or` with one `eq` per value, which only works when nothing
+  else needs ANDing and there are 10 values or fewer.
 
 ### Filtering on a parent row
 
@@ -72,13 +97,15 @@ The API rejects an operator the field's type does not support. This is a
 deliberate 400, not a silent no-op.
 
 The full operator vocabulary is `eq, ne, gt, ge, lt, le, contains, startswith,
-endswith`. Which of them a given field accepts depends on its type:
+endswith, in`. Which of them a given field accepts depends on its type:
 
 | Field type | Operators |
 |---|---|
-| string | `eq`, `ne`, `contains`, `startswith`, `endswith` |
-| number, choice, datetime | `eq`, `ne`, `gt`, `ge`, `lt`, `le` |
-| boolean, lookup | `eq`, `ne` |
+| string | `eq`, `ne`, `contains`, `startswith`, `endswith`, `in` |
+| number, choice | `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `in` |
+| datetime | `eq`, `ne`, `gt`, `ge`, `lt`, `le` |
+| lookup | `eq`, `ne`, `in` |
+| boolean | `eq`, `ne` |
 
 Note there is no `contains` on a choice field — filter on the numeric value.
 Getting it wrong is a 400 that names the allowed set:

@@ -150,6 +150,18 @@ const urgent = await client.me.list<Case>("case", {
   ],
   filterLogic: "and",   // default; use "or" for the alternative
 });
+
+// One of several values — `in` (API 2.9.0). `value` is an array (up to 25);
+// the list is ONE condition, so it ANDs with the others. Use this for a
+// "Show: Open / Closed" control defined by a set of stages or statuses,
+// never `filterLogic: "or"` plus one `eq` per value (that can't AND anything
+// else, and stops at 10 conditions).
+const open = await client.me.list<Case>("case", {
+  filter: [
+    { field: "statuscode", operator: "in", value: [CaseStatuscode.InProgress, CaseStatuscode.OnHold] },
+    { field: "prioritycode", operator: "eq", value: CasePrioritycode.High },
+  ],
+});
 ```
 
 Never construct OData strings by hand. The SDK builds `$filter` from the structured object.
