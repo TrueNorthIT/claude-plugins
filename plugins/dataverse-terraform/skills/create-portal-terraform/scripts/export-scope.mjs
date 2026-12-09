@@ -185,6 +185,30 @@ function hclKey(k) {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? k : hclString(k);
 }
 
+// Any JSON value as an HCL expression, for jsonencode(...): objects as
+// key = value lines, so a config written from it reads like hand-written HCL.
+// Types survive: true stays a bool, 3 a number, "{now}" a string.
+function hclValue(v, indent) {
+  const pad = " ".repeat(indent);
+  if (v === null || v === undefined) return "null";
+  if (Array.isArray(v)) {
+    if (v.every((x) => x === null || typeof x !== "object")) return `[${v.map((x) => hclValue(x, indent)).join(", ")}]`;
+    return `[\n${v.map((x) => `${pad}  ${hclValue(x, indent + 2)},`).join("\n")}\n${pad}]`;
+  }
+  if (typeof v === "object") {
+    const entries = Object.entries(v);
+    if (entries.length === 0) return "{}";
+    return `{\n${entries.map(([k, x]) => `${pad}  ${hclKey(k)} = ${hclValue(x, indent + 2)}`).join("\n")}\n${pad}}`;
+  }
+  if (typeof v === "string") return hclString(v);
+  return String(v);
+}
+
+/** Whether a scope's defaults have portal events (events_json needs provider 1.14.0+). */
+function hasEvents(defaults) {
+  return Boolean(defaults?.events && Object.keys(defaults.events).length > 0);
+}
+
 const usedLabels = new Set();
 function tfLabel(routeName) {
   let label = String(routeName)
@@ -492,6 +516,13 @@ function emitPermissionsSync(defaults, tableRefs, apiRefs) {
   if (defaults.contactFilters?.length) {
     // Left out, a re-apply would let every contact with the email sign in.
     add(`  contact_filters = ${hclList(defaults.contactFilters, 2)}`);
+  }
+  if (hasEvents(defaults)) {
+    // Left out, a re-apply would stop writing to Dataverse when people sign in.
+    add("");
+    add(`  # Portal events: what the API writes to Dataverse when people sign in, visit,`);
+    add(`  # register, join a company or are turned away. Keys stay as the API's (camelCase).`);
+    add(`  events_json = jsonencode(${hclValue(defaults.events, 2)})`);
   }
 
   if (defaults.companyModel) {
@@ -970,6 +1001,11 @@ blocks.push(
             ` gets a 403 "not set up for online access".`,
         ]
       : []),
+    ...(hasEvents(storedDefaults)
+      ? [
+          `# Portal events (events_json): writes to Dataverse on ${Object.keys(storedDefaults.events).join(", ")}.`,
+        ]
+      : []),
     ...(publicRoutes.length
       ? [`# Public tier: ${publicRoutes.map((d) => d.routeName).join(", ")}.`]
       : []),
@@ -985,8 +1021,9 @@ blocks.push(
     "    dataversecontact = {",
     '      source  = "TrueNorthIT/dataversecontact"',
     // 1.8.0 signs in without the key, and is later than every attribute this
-    // export writes (contact_filters 1.4.0, files and match 1.5.0).
-    '      version = ">= 1.8.0, < 2.0.0"',
+    // export writes (contact_filters 1.4.0, files and match 1.5.0), except
+    // events_json (1.14.0), asked for only when the scope has events.
+    `      version = ">= ${hasEvents(storedDefaults) ? "1.14.0" : "1.8.0"}, < 2.0.0"`,
     "    }",
     "  }",
     "}",
