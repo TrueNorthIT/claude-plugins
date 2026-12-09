@@ -256,6 +256,8 @@ A link that lets whoever holds it do **one thing, once**, with no account:
   same 404 `invite_not_found`. Email-bound links need that person signed in
   (401 / 403).
 
+**Queued (1.61.0):** a create or update through a link takes `Prefer: respond-async` on a route with `queuedWrites`: the link is spent at once and the row lands in the background. Feedback invites work this way; see `references/async-writes.md`.
+
 **Signed in, without the link (2.4.0, every scope).** `GET /{scope}/me/invites`
 lists the open invites sent to the signed-in person, newest first, at most 50:
 sent to their sign-in address, or sent to no address and naming one of their

@@ -1,6 +1,6 @@
 ---
 name: build-portal
-description: Scaffold a new React + TypeScript + Tailwind SPA that signs citizens in with Microsoft Entra External ID (MSAL) and consumes the Dataverse Contact API, end-to-end from a single prompt. Use when the user asks to build, scaffold, or create a portal / UI / app / frontend against a Dataverse table — e.g. "build me a case portal", "build me a case portal using https://api.dataverse-contact.tnapps.co.uk", "scaffold a UI for the booking table in scope pilot", "create a contacts app". The skill authenticates via the @truenorth-it/contact-admin CLI — no MCP registration needed.
+description: Scaffold a new React + TypeScript + Tailwind SPA that signs citizens in with Microsoft Entra External ID (MSAL) and consumes the Dataverse Contact API, end-to-end from a single prompt. Use when the user asks to build, scaffold, or create a portal / UI / app / frontend against a Dataverse table — e.g. "build me a case portal", "build me a case portal using https://api.dataverse-contact.tnapps.co.uk", "scaffold a UI for the booking table in scope pilot", "create a contacts app". Also use to add a feedback or rating form to a portal, or to make a portal's writes async ("make the feedback async", queued writes). The skill authenticates via the @truenorth-it/contact-admin CLI — no MCP registration needed.
 ---
 
 # build-portal
@@ -64,7 +64,7 @@ For the URL, tier, and project name: state what you assumed in one sentence befo
 
 ## Version check
 
-**Expected plugin version: 0.24.0**
+**Expected plugin version: 0.25.0**
 
 Before doing any work, verify the installed plugin version. Read the plugin manifest at `../../.claude-plugin/plugin.json` (relative to this skill file) using the Read tool:
 
@@ -241,7 +241,7 @@ Read the reference for each part as you reach it:
 |---|---|
 | run `npm create vite`, install packages and generate types | `references/scaffold.md` — the house stack, the exact commands, the `dataverse.generated.ts` exports, the file layout |
 | write `src/config/entra.ts`, `src/main.tsx`, `src/auth.tsx` or the no-contact screen | `references/auth.md` — *Entra wiring* (the four files that must be right, the `QueryClient` settings, the dev-token escape hatch) and *Contact resolution* |
-| write `src/lib/client.ts` and `services/*Api.ts` | `references/sdk-usage.md` — the only acceptable SDK pattern, tiers, custom APIs, filters |
+| write `src/lib/client.ts` and `services/*Api.ts` | `references/sdk-usage.md` — the only acceptable SDK pattern, tiers, custom APIs, filters, async (queued) writes |
 | write hooks and components | `references/code-quality.md` — commented SDK calls, `useInfiniteQuery` paging, mutations, TODOs, generated types in use |
 | render API data, build a link, read a route param or show an error | `references/code-security.md` — `SafeHtml`, `safeHref`, the GUID check, `friendlyError`, files, realtime, query keys |
 
