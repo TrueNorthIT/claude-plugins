@@ -99,6 +99,7 @@ a single apply.
 | `lookup_search_contains` | no | Lookup columns matched with `contains` instead of `startswith`. Omitting it and writing `[]` are equivalent (v1.1.1+; older versions drift or fail apply when it is omitted). |
 | `filters` | no | Always-on filter expressions. Server default `["statecode eq 0"]`. |
 | `fetch_xml` | no | FetchXML template for list queries. **Replaces the join steps and `filters`** on the list endpoint — rows are scoped only by `{{contactid}}` / `{{accountid}}` in the template, and one without them returns the same rows on every tier the route serves (`public` too, if `public_read`). See `patterns.md`. |
+| `queued_writes` | no | Provider v1.13.0+, API 1.60.0+. Operations (`create`, `update`) a client may ask to have queued with `Prefer: respond-async` / SDK `{ queued: true }`: answered 202 at once, written in the background. Takes effect only with a write queue on the deployment (`WRITE_QUEUE`); otherwise the write is synchronous. See `patterns.md`, "Async feedback". |
 | `public_choices` | no | Default `true`. Choice/option-set values readable unauthenticated. |
 | `public_read` | no | Default `false`. Route readable on the public tier — every column in `fields`, every `expand`, and every row its `filters` allow, by paging. |
 | `public_create` | no | Default `false`. Unauthenticated POST allowed. No caller, so `create_default` binds nothing and lookups go unchecked. Does not need `public_read`. |

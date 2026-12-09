@@ -153,3 +153,26 @@ const urgent = await client.me.list<Case>("case", {
 ```
 
 Never construct OData strings by hand. The SDK builds `$filter` from the structured object.
+
+## Async writes (feedback, ratings, quick updates)
+
+Where the resident only needs to know "it went in", ask for the write to be
+queued: the API checks it as usual, answers 202 at once and writes to Dataverse
+a second or two later. Use it only on a route whose `/schema` entry lists the
+operation in `queuedWrites` (Terraform `queued_writes`); elsewhere the option is
+ignored.
+
+```ts
+await client.me.create("casefeedback", { fcc_rating: 5, fcc_case: caseId }, { queued: true });
+```
+
+- Handle both answers: 202 (`status: "queued"`) and, when the deployment has no
+  queue, the usual 201 (`status: "written"`). Validation, permission and lookup
+  errors still come back at once, so show them as for any write.
+- The row isn't readable for a second or two: add an optimistic row in
+  `onMutate`, roll it back in `onError`, give the list a long `staleTime`
+  (60 s), and say "Sent" from the click. Never poll.
+- The full pattern, including answering a feedback invite with
+  `Prefer: respond-async` and registering a phone for push, is in the
+  `contact-api-reference` skill, `references/async-writes.md` (FCC's case
+  feedback is the worked example).

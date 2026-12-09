@@ -465,6 +465,81 @@ and set `invite_url` on the permissions sync.
   columns are never offered or preset, and a closed case (filtered out of its
   route) takes no notes.
 
+## Async feedback: queued writes and feedback invites
+
+"Make the feedback async" means the resident gets "Sent" at once and the row
+lands in Dataverse a second or two later. On the route it's one attribute,
+`queued_writes` (provider ≥ 1.13, Contact API ≥ 1.60.0). It only takes effect
+when the client also asks (`{ queued: true }` / `Prefer: respond-async`) and the
+deployment has a write queue (`WRITE_QUEUE`), so adding it never changes a
+portal that doesn't ask. The API behaviour, client code and deployment settings
+are in the `contact-api-reference` skill, `references/async-writes.md`.
+
+FCC's case feedback (`fcc-portal-terraform/main.tf`), a rating activity
+regarding the case:
+
+```hcl
+resource "dataversecontact_table" "casefeedback" {
+  scope                  = var.scope
+  route_name             = "casefeedback"
+  dataverse_table        = "fcc_residentfeedbacks"
+  dataverse_logical_name = "fcc_residentfeedback"
+  primary_key            = "activityid"
+  required_permission    = "casefeedback"
+
+  # A completed activity would vanish under the default "statecode eq 0".
+  filters = ["statecode ne 2"]
+
+  contact_join_step {
+    table = "contacts"
+    from  = "fcc_Contact_fcc_ResidentFeedback"   # on an activity, a custom lookup's navigation property carries the table name
+    key   = "contactid"
+  }
+  parent_table {
+    table               = "case"
+    navigation_property = "regardingobjectid_incident_fcc_residentfeedback"
+  }
+  create_default {
+    field      = "fcc_contact"
+    bind_to    = "contact"
+    entity_set = "contacts"
+  }
+
+  queued_writes = ["create"]   # answered 202 at once when the client asks
+  invites       = ["create"]   # officers can ask for feedback with a link
+
+  fields = {
+    activityid  = { type = "string", read_only = true }
+    fcc_rating  = { type = "number", required = true, min = 1, max = 5 }
+    description = { type = "string", max_length = 2000 }
+    fcc_case    = { type = "lookup", lookup_table = "case", value_field = "regardingobjectid",
+                    bind_field = "regardingobjectid_incident_fcc_residentfeedback" }
+    fcc_contact = { type = "lookup", lookup_table = "contact", bind_field = "fcc_Contact_fcc_ResidentFeedback", read_only = true }
+    subject     = { type = "string", read_only = true }
+    createdon   = { type = "datetime", read_only = true }
+  }
+}
+```
+
+On the permissions sync: `casefeedback = ["me", "create"]` (no `write`; no
+`invite`, since officers send the links from Dataverse), `invite_url`, and the
+route in `triggers.tables_hash` and `depends_on`.
+
+- **Write rules still apply to a queued write.** They're checked before the 202,
+  so `required` and `min`/`max` give a synchronous 400. Put the rules on the
+  route, not in the portal.
+- **Queue creates, think before queueing updates.** Queued updates to one row may
+  land out of order: `queued_writes = ["create", "update"]` only where the last
+  write doesn't depend on order.
+- **An invite create isn't bound to the resident.** `create_default` doesn't
+  bind on a child created through an invite, so without a Dataverse plugin that
+  fills the contact from the parent, invite feedback won't show in the
+  resident's `me` list.
+- **Averages without exposing comments:** a second, read-only route over the same
+  table at the `all` tier publishing only the rating and a grouping column
+  (FCC's `servicerating`: `filters = ["statecode ne 2", "fcc_service ne null"]`,
+  `servicerating = ["all"]`), read with `/all/aggregate/servicerating`.
+
 ## Write rules: decide what a caller may write
 
 `read_only` says a caller can't write a field. Write rules (provider v1.12.0+,
