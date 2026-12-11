@@ -1,6 +1,6 @@
 ---
 name: create-portal-terraform
-description: Define, and explain, a Dataverse Contact API portal backend as Terraform — which tables are published as routes, which fields callers can read and write, how rows are scoped to the signed-in citizen, and the baseline permissions. Use when the user asks to create / write / generate Terraform for the portal API or for a scope, to codify or export an existing scope as Terraform, to import a scope into Terraform state, to provision a new scope with terraform apply, or to add a table / route / permission / custom API to an existing Contact API Terraform repo, or to say what a field may be written as (a fixed value, allowed values, a default, required, a length or range) or which SharePoint library uploads go to (e.g. "add the note API for the me route"), or to make a route's writes async / queued ("make the feedback async", queued_writes) or add a feedback or rating route that officers can ask for with an invite, or to write to Dataverse when people sign in — a row in a table on first sign-in or each visit, mark a contact as a portal user, record their last visit or External ID, log refused sign-ins (portal events, `events_json`) — it discovers the scope's Dataverse tables, columns and custom APIs (binding, bound table, parameters) from the deployment rather than guessing them. Also use to explain, review, document or hand over an existing Contact API Terraform config — "what does this scope expose", "who can see X", "what will this apply do", reviewing a change for whether it widens access, or checking whether a scope is secure before go-live. Works against the public TrueNorthIT/dataversecontact provider.
+description: Define, and explain, a Dataverse Contact API portal backend as Terraform — which tables are published as routes, which fields callers can read and write, how rows are scoped to the signed-in citizen, and the baseline permissions. Use when the user asks to create / write / generate Terraform for the portal API or for a scope, to codify or export an existing scope as Terraform, to import a scope into Terraform state, to provision a new scope with terraform apply, or to add a table / route / permission / custom API to an existing Contact API Terraform repo, or to say what a field may be written as (a fixed value, allowed values, a default, required, a length or range) or which SharePoint library uploads go to (e.g. "add the note API for the me route"), or to make a route's writes async / queued ("make the feedback async", queued_writes) or add a feedback or rating route that officers can ask for with an invite, or to write to Dataverse when people sign in — a row in a table on first sign-in or each visit, mark a contact as a portal user, record their last visit or External ID, log refused sign-ins, or set a lookup to a reference row (an issuing system, a type, a category) by its name / alternate key so the same config works in dev, test and prod without per-environment GUIDs (portal events, `events_json`) — it discovers the scope's Dataverse tables, columns and custom APIs (binding, bound table, parameters) from the deployment rather than guessing them. Also use to explain, review, document or hand over an existing Contact API Terraform config — "what does this scope expose", "who can see X", "what will this apply do", reviewing a change for whether it widens access, or checking whether a scope is secure before go-live. Works against the public TrueNorthIT/dataversecontact provider.
 ---
 
 # create-portal-terraform
@@ -448,9 +448,18 @@ a route. Follow *Portal events* in `references/patterns.md`:
    say which to add to the customer's own solution, and stop there;
 2. write `events_json = jsonencode({ … })` with the API's camelCase keys
    (`firstSignIn`, `setColumns`, `upsertRow`…) and values such as `"{now}"`,
-   `"{contact}"`, `"{externalId}"`;
+   `"{contact}"`, `"{externalId}"`. A lookup to **reference data** (an issuing
+   system, a type, a category) is named by its alternate key,
+   `{ key = { new_name = "Entra External ID" } }` (Contact API 2.11.0+), never by
+   a GUID or a per-environment variable of one: the GUID differs in every
+   environment, the key doesn't. The referenced table needs an Active alternate
+   key on exactly those columns; if you can't tell it has one, say so, and let
+   the apply prove it;
 3. plan and apply: the API checks every table and column against Dataverse on
    save, so a wrong name fails the apply, and its warnings show on the apply.
+   A lookup named by key fails the apply when the key isn't Active or no row
+   has that value in this environment: tell the user which key or row to add
+   to their own solution, rather than swapping in a GUID.
    Then sign in once and look at the contact.
 
 ## Failure modes worth recognising

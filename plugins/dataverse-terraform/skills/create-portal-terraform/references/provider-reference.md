@@ -626,7 +626,7 @@ resource "dataversecontact_permissions_sync" "scope" {
 | `join` | Nested **attribute**. `strategy` (only `domain-list` today), `domain_field`, `require_match`. The `domain_field` column decides who may join each company: keep it staff-maintained, `read_only` (or absent) on every route, and free of shared or consumer domains — the API refuses only a short built-in list such as gmail.com. |
 | `contact_email_column` | **v1.2.0+.** The contact column people sign in with, as a logical name (`emailaddress2`, `cr123_portalemail`). Omitted, it's the API's default: `CONTACT_EMAIL_COLUMN` on the deployment if set, else `emailaddress1`. Sign-in matches the token's email on it, `POST /me/register` and `create_contact` write the address there, and the API refuses updates that would change it. Lowercase logical names only, checked at plan. Fill it on existing contacts before switching — switching changes which contact each person signs in as. |
 | `contact_filters` | **v1.4.0+.** List of OData conditions a contact must also meet to sign in, all of which must hold, written like a table's `filters`: `["cpa_portaluser eq true"]`. A contact with the email that fails them is **not enabled**: every call answers `403` with `code: "contact_not_enabled"`, `POST /me/register` refuses instead of creating a second contact, and a self-registered contact that fails them can't get in either. The API runs them against the scope's contacts before saving, so a filter Dataverse can't run fails the apply. Up to 10, 500 characters each. |
-| `events_json` | **v1.14.0+, Contact API 1.64.0+.** Portal events: what the API writes to Dataverse when something happens to a person that only it sees. A JSON object, written with `jsonencode({ … })`, in the API's own shape (camelCase keys, values keep their types). Events: `firstSignIn`, `visit` (at most once per `atMostEvery`, default `"8h"`), `registered`, `joinedCompany`, `signInRefused`. Actions per event: `setColumns` (the contact), `setAccountColumns` (the company acted for), `createRow = { table, columns }` (a row each time), `upsertRow = { table, key, columns, onCreate }` (one row per key, no alternate key needed). Values: literals, or `"{now}"`, `"{contact}"`, `"{account}"`, `"{email}"`, `"{externalId}"`, `"{issuer}"`, `"{scope}"`, `"{channel}"`, `"{event}"`, `"{reason}"`, `"{correlationId}"`. The API checks every table and column against Dataverse on save (a 400 `events_invalid` fails the apply) and refuses anything that decides who signs in; its warnings show on the apply. See *Portal events* in `patterns.md`. |
+| `events_json` | **v1.14.0+, Contact API 1.64.0+.** Portal events: what the API writes to Dataverse when something happens to a person that only it sees. A JSON object, written with `jsonencode({ … })`, in the API's own shape (camelCase keys, values keep their types). Events: `firstSignIn`, `visit` (at most once per `atMostEvery`, default `"8h"`), `registered`, `joinedCompany`, `signInRefused`. Actions per event: `setColumns` (the contact), `setAccountColumns` (the company acted for), `createRow = { table, columns }` (a row each time), `upsertRow = { table, key, columns, onCreate }` (one row per key, no alternate key needed). Values: literals, or `"{now}"`, `"{contact}"`, `"{account}"`, `"{email}"`, `"{externalId}"`, `"{issuer}"`, `"{scope}"`, `"{channel}"`, `"{event}"`, `"{reason}"`, `"{correlationId}"`; for a lookup, a fixed row id, or a reference row named by its alternate key, `{ key = { new_name = "Entra External ID" } }` (Contact API 2.11.0+: the same in every environment, where a GUID isn't; needs an Active alternate key on exactly those columns of the table the lookup points at). The API checks every table and column against Dataverse on save (a 400 `events_invalid` fails the apply) and refuses anything that decides who signs in; its warnings show on the apply. See *Portal events* in `patterns.md`. |
 | `triggers` | Map of strings — change any value to force a re-publish. |
 
 Computed: `id` (the scope name), `permission_count`.
@@ -643,7 +643,14 @@ Computed: `id` (the scope name), `permission_count`.
       upsertRow = {
         table    = "new_portalidentity"
         key      = ["new_externalid", "new_contact"]
-        columns  = { new_externalid = "{externalId}", new_issuer = "{issuer}", new_contact = "{contact}", new_lastseen = "{now}" }
+        columns  = {
+          new_externalid    = "{externalId}"
+          new_issuer        = "{issuer}"
+          new_contact       = "{contact}"
+          new_lastseen      = "{now}"
+          # A reference row by its alternate key: the same in every environment.
+          new_issuingsystem = { key = { new_name = "Entra External ID" } }
+        }
         onCreate = { new_firstseen = "{now}" }
       }
     }

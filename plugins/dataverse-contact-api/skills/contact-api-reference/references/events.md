@@ -59,11 +59,48 @@ Values are literals (`true`, `"Refused"`, `3`, `null`) or the event's own:
 `"{email}"`, `"{externalId}"` (the token's `oid`, else `sub`), `"{issuer}"`,
 `"{scope}"`, `"{channel}"` (`portal`, `agent`, `mcp-key`), `"{event}"`,
 `"{reason}"` (`signInRefused` only), `"{correlationId}"`. A lookup is written
-by naming `"{contact}"` or `"{account}"`; a choice by its number or label. An
+by naming `"{contact}"` or `"{account}"`, a fixed row id, or a reference row by
+its alternate key (below); a choice by its number or label. An
 MCP API key minted from 1.64.0 on remembers the sign-in it was minted from, so
 `{externalId}` and `{issuer}` are that sign-in's, and an agent using the key is
 recorded as the same person. An older key gives its own subject with issuer
 `mcp-key`, which says plainly it is the key's identity.
+
+## A lookup to a reference row, by its key (Contact API 2.11.0+)
+
+A lookup that points at reference data (the system an identifier came from, a
+type, a category) names the row by an **alternate key** instead of its GUID.
+The same row has a different GUID in every environment, so a GUID in the config
+means a different value for dev, test and production; a key is the same in all
+of them:
+
+```jsonc
+"upsertRow": {
+  "table": "new_customeridentifier",
+  "key": ["new_externalid", "new_issuingsystem"],
+  "columns": {
+    "new_externalid": "{externalId}",
+    "new_issuingsystem": { "key": { "new_name": "Entra External ID" } }
+  }
+}
+```
+
+- The table comes from the lookup column itself (`new_issuingsystem` points at
+  `new_externalsystem`), so the key names columns **of that table**. A lookup
+  that can point at several tables (customer, regarding) can't take one.
+- That table needs an **Active alternate key on exactly the columns named**
+  (several columns: name them all). It's the only way Dataverse keeps the name
+  unique. It's added in the customer's own solution (Tables → the table →
+  Keys); the API never adds it.
+- Values are literals: text for a text column, a number for a number or choice
+  column. No `{…}` event values.
+- The API finds the row once and keeps its id for ten minutes per server, then
+  binds it like a fixed id; so it can be an `upsertRow` key column.
+- The referenced table needn't be a route in the scope, and nothing of it
+  reaches a caller. The API's application user needs Read and Append To on it.
+
+Reach for this whenever someone would otherwise paste a GUID into the config,
+or keep a per-environment variable of one.
 
 ## What it won't do
 
@@ -71,9 +108,18 @@ Saving the defaults checks every table and column against the scope's
 Dataverse, and refuses (a `400`, `code: "events_invalid"`):
 
 - a table or column that doesn't exist, can't be set, or doesn't take the value;
+- a lookup named by key when the referenced table has no **Active** alternate
+  key on exactly those columns (the message says whether there's none, it's
+  still building, or it failed), or no row has those values in this
+  environment. So a `terraform apply` against an environment that isn't set up
+  fails there, naming the column, rather than at someone's sign-in;
 - anything that decides who signs in: the contact's sign-in column, a column the
   scope's `contactFilters` read, `parentcustomerid`, the account's join domain
   column, and rows in contact, account or the API's `cpa_` tables.
+
+Saving warns (and still saves) when a fixed lookup GUID names no row in this
+environment: usually one copied from another environment. The fix is to name
+the row by its key.
 
 So an event can't switch someone on for `contactFilters`, move them to another
 company, or grant them a permission. And it holds no logic: "email the account

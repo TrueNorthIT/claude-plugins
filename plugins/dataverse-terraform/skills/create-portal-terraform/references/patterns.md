@@ -460,6 +460,17 @@ Patterns that come up:
   minted from, so an agent is recorded as the same person; an older key gives
   its own subject with issuer `mcp-key`, so key `new_issuer` too. No
   alternate key is needed.
+- **"Point a lookup at reference data"** (which system an identifier came
+  from, a type, a category). Name the row by its alternate key, never its GUID:
+  `new_issuingsystem = { key = { new_name = "Entra External ID" } }` (Contact
+  API 2.11.0+). The GUID is different in every environment; the key isn't, so
+  one config serves dev, test and prod with no per-environment variable. The
+  key names columns of the table the lookup points at, which needs an **Active
+  alternate key on exactly those columns** in the customer's solution (the
+  only way Dataverse keeps the name unique). Values are literals (text, or a
+  number for a number or choice column). It works in `setColumns`, `columns`,
+  `onCreate` and as an `upsertRow` key column. Not for a lookup to several
+  tables (customer, regarding).
 - **"Log every sign-in" / "log refused sign-ins."** `createRow` on a log table.
   On a gated event, give it a date column on the contact too (a `setColumns`
   column set to `"{now}"`), or each server remembers on its own and the odd
@@ -509,7 +520,9 @@ What to check before you write it:
    type (`"{now}"` only into a date, `"{contact}"` only into a lookup that points
    at contact, a choice by its number or label).
 2. **The API's application user can write there**: update on the contact
-   columns, create, read and update on the tables. A missing privilege doesn't
+   columns, create, read and update on the tables, Append on a table holding a
+   lookup, and Append To (plus Read, for a row named by key) on the table it
+   points at. A missing privilege doesn't
    fail the apply; it shows as `PortalEventFailed` in the deployment's App
    Insights.
 3. **Nothing decides who signs in.** The API refuses, on save, any event that
@@ -517,7 +530,14 @@ What to check before you write it:
    `join.domain_field`, or rows in contact, account or a `cpa_` table. So an
    event can't switch someone on for `contact_filters`: that stays an officer's
    decision, or a flow's.
-4. **The rows are personal data** in the customer's tables when they carry
+4. **A lookup named by key** needs its alternate key Active and the row
+   present in **each** environment the config is applied to. The apply fails
+   with `events_invalid` naming the column when either is missing (no key,
+   still building, failed to build, or no such row): add the key or row to the
+   customer's solution, don't fall back to a GUID. A fixed GUID that names no
+   row only warns on the apply, which is how a GUID copied from another
+   environment shows up.
+5. **The rows are personal data** in the customer's tables when they carry
    `"{email}"` or `"{externalId}"`. Say so in the handover, with who can read
    the table.
 
