@@ -109,6 +109,24 @@ the parent record, whose target is the feedback route:
   link instead of emailing it. FCC sends it from a plugin when a case is
   resolved (`CaseResolvedFeedback`), skipping when feedback exists already or an
   unused invite is still waiting.
+- **From one no-reply queue:** call the action as SYSTEM
+  (`factory.CreateOrganizationService(null)`) with `FromQueueId`. As SYSTEM
+  the queue membership check is skipped and `FromQueueId` is required
+  (solution 2.15.1.2+); anyone else must be a member of the queue ("You can
+  only send from a queue you're a member of."). The queue needs an email
+  address and a mailbox. The C# is in the CPA's `docs/SETUP-INVITES.md`,
+  "Calling the actions from your own plugin or Custom API":
+
+  ```csharp
+  var asSystem = factory.CreateOrganizationService(null);
+  asSystem.Execute(new OrganizationRequest("cpa_SendInviteEmail")
+  {
+      ["Table"] = "incident", ["RecordId"] = caseId,
+      ["Operation"] = "create", ["Target"] = "casefeedback",
+      ["ToContactId"] = customerId, ["FromQueueId"] = noReplyQueueId,
+      ["Subject"] = "How did we do?", ["ExpiresInDays"] = 14,
+  });
+  ```
 - **Answering by link:** `POST /{scope}/invite/{parentRoute}/{id}/{feedbackRoute}`
   with `X-Invite-Token` and `Prefer: respond-async`. The body is only the
   feedback columns; the parent is forced to the invite's record. The link is
