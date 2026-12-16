@@ -253,7 +253,11 @@ A link that lets whoever holds it do **one thing, once**, with no account:
   `create_invite`, SDK `createInvite(…)`. From Dataverse, officers and flows
   use the actions `cpa_SendInviteEmail` (sends the email, on the record's
   timeline) or `cpa_CreateInviteLink` (returns the link). Those need the role
-  *Portal Invite Sender*.
+  *Portal Invite Sender*. `FromQueueId` sends from a queue the caller is a
+  member of. A customer's plugin that calls the action as SYSTEM
+  (`CreateOrganizationService(null)`) may send from any queue and must name
+  one (solution 2.15.1.2); *Sent by* is still the person whose request started
+  it. People, flows and application users never count as SYSTEM.
 - **At most once:** a used link is 409 `invite_used`. Every other miss
   (expired, revoked, wrong secret, a route that stopped taking invites) is the
   same 404 `invite_not_found`. Email-bound links need that person signed in
