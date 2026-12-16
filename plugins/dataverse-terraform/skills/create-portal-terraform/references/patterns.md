@@ -566,6 +566,9 @@ you'd decide a child route:
 - **Several libraries?** Only for invites: `upload.libraries = ["Evidence"]`
   lists the libraries an upload invite may pick. Every library a file can land
   in needs the declared columns, or uploads there fail (503).
+- **Invites to a library customers' own uploads mustn't use** (a staff-only
+  Private library beside a Shared one): a second, invite-only route. See
+  *Different rules for invites: a second route* below.
 
 ## Invite links: one thing, once, with no account
 
@@ -587,6 +590,68 @@ and set `invite_url` on the permissions sync.
 - **A link never does more than its sender could.** Lookups and access-deciding
   columns are never offered or preset, and a closed case (filtered out of its
   route) takes no notes.
+
+### Different rules for invites: a second route
+
+A route's rules (its writable fields, write rules and upload libraries) apply
+to signed-in callers and to invites alike. When the brief says officers can ask
+for something customers can't do for themselves, put the invite on **a second
+route over the same table** that only invites can reach. Typical briefs:
+
+- "Officers collect sensitive evidence into the case's Private library, but
+  customers' own uploads go to Shared."
+- "An officer can ask the customer to correct a field the portal doesn't let
+  them edit."
+
+```hcl
+# Invites only. Deliberately NOT in default_permissions: adding caseprivate or
+# caseprivatedocuments there would show every customer the Private documents.
+resource "dataversecontact_table" "caseprivate" {
+  scope                  = var.scope
+  route_name             = "caseprivate"
+  dataverse_table        = "incidents"
+  dataverse_logical_name = "incident"
+  primary_key            = "incidentid"
+  required_permission    = "caseprivate"
+  # the same row scoping as the main case route
+  contact_join_step { table = "contacts", from = "customerid_contact", key = "contactid" }
+  fields = { incidentid = { type = "string", read_only = true } }
+
+  documents {
+    permission = "caseprivatedocuments"
+    columns    = { Title = "string" }
+    filters    = ["library contains '-Private-'"]
+    upload {
+      invites = true
+      allowed = { library = ["*-Private-*"] }
+    }
+  }
+}
+```
+
+The main `case` route keeps `allowed = { library = ["*-Shared-*"] }`, so
+signed-in uploads still go to Shared.
+
+- **No grant, ever.** Leave the route and its documents subject out of
+  `default_permissions`, and don't give it a `permission_group` (that would
+  inherit everything the main route is granted). The invite link is its only
+  way in: one action, on one record, once. Put the warning in a comment beside
+  the resource, as above.
+- **Same row scoping as the main route**, and only the fields the invite
+  needs.
+- **Officers send on it by name.** The Dataverse actions pick a table's route
+  for themselves only when exactly one route takes that kind of invite. If both
+  routes take upload invites, the action refuses with "pass Scope or Route", so
+  the officer's button or flow passes `Route = "caseprivate"`. If customers
+  never need an upload invite to Shared, turn invites off on the main route
+  and nobody has to pass `Route`.
+- **Every library the invite route uploads to needs its declared columns**,
+  or the upload fails with a 503 (check 13 below).
+- Add the new resource to the permissions sync's `depends_on` / `triggers`,
+  like any other route.
+
+Don't reach for a second route when one route's rules already fit both
+callers: it adds a route to `/schema` and the Table Manager for nothing.
 
 ## Async feedback: queued writes and feedback invites
 
@@ -846,7 +911,7 @@ applying a new route, or a change to one, check:
 | 11 | Custom APIs: every definition has `tiers`; `public` only for read-only data anyone may see; a `target` on anything acting on a record on `me` / `team`; every `"unchecked": true` and `callerParameters` justified | Anonymous actions; actions on other people's records |
 | 12 | Self-registration: `domain_field` staff-only and free of shared domains | Strangers joining a company |
 | 13 | `documents`: listed under their own permission with a fixed filter (e.g. `ShowOnPortal eq true`); `upload.columns` fixes what marks a citizen file; every library in `upload.libraries` or a fixed `library` has the declared columns | Staff documents shown to citizens; uploads failing in one library |
-| 14 | Invites: no `invite` grant in a citizen scope unless citizens should send links; `invite_url` https with the token in the fragment | Citizens minting links; tokens in server logs |
+| 14 | Invites: no `invite` grant in a citizen scope unless citizens should send links; `invite_url` https with the token in the fragment; an invite-only route (and its documents subject) absent from `default_permissions` and in no `permission_group` | Citizens minting links; tokens in server logs; staff-only documents or fields opened to every customer |
 
 After the apply, run the negative test for each new route:
 `contact-admin tables test-query <route> --tier me --contact-id <a GUID matching
